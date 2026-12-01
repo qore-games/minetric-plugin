@@ -4,7 +4,7 @@
 
 ```kotlin
 repositories { maven("https://jitpack.io") }
-dependencies { compileOnly("com.github.qore-games.minetric-plugin:api:<version>") }
+dependencies { compileOnly("com.github.qore-games:minetric-plugin:v1.0.0") }
 ```
 
 ```yaml

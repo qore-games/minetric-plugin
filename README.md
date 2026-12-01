@@ -34,7 +34,7 @@ All commands: [docs/commands.md](docs/commands.md) · Placeholders: [docs/placeh
 
 ```kotlin
 repositories { maven("https://jitpack.io") }
-dependencies { compileOnly("com.github.qore-games.minetric-plugin:api:v1.0.0") }
+dependencies { compileOnly("com.github.qore-games:minetric-plugin:v1.0.0") }
 ```
 
 ```java

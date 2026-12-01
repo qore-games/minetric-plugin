@@ -1,4 +1,4 @@
-# JitPack builds the API for developers (`com.github.qore-games.minetric-plugin:api:<tag>`)
+# JitPack builds the API for developers: `com.github.qore-games:minetric-plugin:<tag>` (its only artifact)
 jdk:
   - openjdk21
 install:
