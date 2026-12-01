@@ -1,0 +1,5 @@
+# JitPack builds the API for developers (`com.github.qore-games.minetric-plugin:api:<tag>`)
+jdk:
+  - openjdk21
+install:
+  - ./gradlew :api:publishToMavenLocal -x test -x testOnRelease

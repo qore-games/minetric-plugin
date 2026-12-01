@@ -1,0 +1,21 @@
+name: Minetric
+version: '${version}'
+main: com.minetric.bukkit.MinetricBukkitPlugin
+# The oldest version Minetric runs on (docs/compatibility.md)
+api-version: '1.21'
+folia-supported: true
+# Its %minetric_...% placeholders, when the server has it
+softdepend: [PlaceholderAPI]
+authors: [Qore Games]
+website: https://minetric.com
+description: Where your players come from, who stays, what they buy. Creators' welcome gifts and placeholders.
+commands:
+  minetric:
+    description: 'Minetric: welcome gifts, sales, milestones, markers, and its own checks'
+    aliases: [mtr]
+    permission: minetric.admin
+    usage: /minetric help
+permissions:
+  minetric.admin:
+    description: Runs /minetric
+    default: op

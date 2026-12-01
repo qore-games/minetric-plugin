@@ -1,0 +1,5 @@
+name: Minetric
+version: '${version}'
+main: com.minetric.bungee.MinetricBungeePlugin
+author: Qore Games
+description: Where your players come from, who stays, what they buy.

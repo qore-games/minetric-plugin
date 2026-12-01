@@ -1,0 +1,10 @@
+{
+  "id": "minetric",
+  "name": "Minetric",
+  "version": "${version}",
+  "description": "Where your players come from, who stays, what they buy.",
+  "url": "https://minetric.com",
+  "authors": ["Qore Games"],
+  "dependencies": [],
+  "main": "com.minetric.velocity.MinetricVelocityPlugin"
+}

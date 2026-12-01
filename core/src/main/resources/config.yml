@@ -1,0 +1,59 @@
+# Minetric (https://minetric.com): where your players come from, who stays, what they buy.
+# The same file on every platform: a proxy reads the proxy settings, a game server the others.
+# Docs: https://github.com/qore-games/minetric-plugin
+
+# The config's own version: Minetric updates it by itself when a new version of the plugin changes the file
+# (it keeps a copy of the old one next to it). Don't change it.
+config-version: 1
+
+# Your studio's API key: Minetric › Studio › Settings › API keys. Keep it secret: it is for servers, never players.
+api-key: ""
+
+# This server's slug on Minetric (Studio › Servers). Leave it empty when the key is limited to one server.
+# On a proxy: the Minetric server players count on when `servers` below doesn't list their backend.
+game: ""
+
+# What this instance sends: auto (a proxy, a server behind one, or a server on its own), proxy, backend, standalone.
+# Behind a proxy, install Minetric on the proxy too: it sends the joins.
+role: auto
+
+# Proxies running several Minetric servers: which backends belong to which. Names as in your proxy's config,
+# `*` matching any text. Backends listed nowhere count on `game`.
+servers: {}
+#  skyreach: ["sky-1", "sky-*"]
+#  lanternfall: ["survival"]
+
+sessions:
+  # Game servers: seconds without moving, looking around, chatting or running a command after which a player stops
+  # counting as active. Minetric's qualification rules count active minutes.
+  afk-after: 300
+  # Proxies: count sessions on backends that don't run Minetric themselves (time connected, AFK included).
+  # auto: yes, until a backend says it runs Minetric (then it counts them, with active time). always, never.
+  proxy: auto
+
+# Welcome gifts (Studio › Rewards): what a creator offers the players they bring. Minetric gives nothing by itself:
+# run `/minetric claim <player>` when the player should get it (from an NPC, a menu button, the end of a tutorial),
+# or turn on claim-on-join below. Once Minetric has recorded the claim, the commands below run as the console. If
+# Minetric can't be reached, nothing runs and nothing is marked: the same claim can simply be tried again.
+gifts:
+  # In each command: {player} and {uuid} the player, {creator} the creator's name and {creator_id} their id,
+  # {reward} the gift's name in Studio › Rewards and {reward_id} its id. With PlaceholderAPI, its placeholders work
+  # too, for that player (%player_name%, %minetric_creator%...).
+  # For example:
+  #   commands:
+  #     - "give {player} diamond 3"
+  #     - "lp user {player} permission set kits.starter true"
+  commands: []
+  # Claim the gift by itself as soon as a player who has one joins, without waiting for /minetric claim.
+  claim-on-join: false
+
+delivery:
+  # Seconds between sends: events are queued and sent in batches.
+  flush-every: 5
+  # What Minetric can't take now (an outage, a key being fixed) waits in plugins/Minetric/spool, at most this many days.
+  keep-days: 7
+
+# Advanced: Minetric's address and the version of its API to speak.
+api-url: "https://minetric.com"
+api-version: 1
+debug: false
