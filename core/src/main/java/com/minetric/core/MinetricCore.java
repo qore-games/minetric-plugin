@@ -118,7 +118,7 @@ public final class MinetricCore implements Minetric {
         });
         ConfigLoader.Loaded loaded = loadConfig();
         Path data = platform.dataFolder();
-        queue = new EventQueue(() -> client, new Spool(data.resolve("spool"), clock), log, clock, Thread::sleep);
+        queue = new EventQueue(() -> client, new ConfiguredGames(), new Spool(data.resolve("spool"), clock), log, clock, Thread::sleep);
         sessions = new SessionTracker(clock, config.afkAfterSeconds * 1000, role != Role.PROXY, this::sessionEnded, data.resolve("sessions.json"));
         int recovered = sessions.recover();
         if (role == Role.PROXY) {
@@ -327,6 +327,21 @@ public final class MinetricCore implements Minetric {
     public MinetricConfig config() { return config; }
     /** The {@code %minetric_…%} values, for the PlaceholderAPI expansion. */
     public Placeholders placeholders() { return placeholders; }
+
+    /** The servers config.yml names, as it reads now (a reload changes them): what the queue does with unknown ones */
+    private final class ConfiguredGames implements EventQueue.Games {
+        @Override
+        public boolean named(String game) {
+            MinetricConfig current = config;
+            return current.game.equals(game) || current.servers.containsKey(game);
+        }
+
+        @Override
+        public String fallback() {
+            MinetricConfig current = config;
+            return current.servers.isEmpty() ? current.game : null;
+        }
+    }
 
     /** The Minetric server a call is about: the one given, else the player's (a proxy), else the configured one. */
     public String gameFor(String given, UUID player) {

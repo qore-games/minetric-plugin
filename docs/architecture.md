@@ -49,7 +49,10 @@ main thread, Folia's global region or the player's own region.
 `core.queue.EventQueue`: events queued per Minetric server, sent in batches of 500, the spool's batches first. A
 temporary failure (no answer, 429, 5xx) is retried with backoff, then the batch goes to the spool
 (`plugins/Minetric/spool`, a JSON file per batch, readable by the server's user only). A key or server Minetric
-refuses pauses sending five minutes (or until `/minetric reload`) and keeps everything. Event ids
+refuses pauses sending five minutes (or until `/minetric reload`) and keeps everything; but a server `config.yml`
+doesn't name (`game`, `servers:`) that Minetric doesn't know never holds the rest back: what the spool kept for it
+(before its slug was fixed) goes to `game` when `config.yml` names that one server only, else it waits on disk
+(`keep-days`) while the rest is sent (`EventQueue.Games`, read from the config at each flush). Event ids
 (`core.event.Events`) make every repeat harmless: a join a day, a session by its start, a sale by its provider,
 transaction and line. At shutdown, sessions end, the queue flushes once, the rest goes to disk.
 

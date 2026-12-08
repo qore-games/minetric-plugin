@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-08)
+
+- Events kept on disk while `game` named a server Minetric doesn't have (a slug fixed since) go to the server
+  `config.yml` names now, instead of holding every later event back. Before, fixing the slug wasn't enough: the
+  oldest of them was tried again first, refused again, and sending paused.
+- With several servers named (`servers:`), events for one Minetric doesn't know wait on disk (up to
+  `delivery.keep-days`) while every other server's are sent; each unknown server is logged once a run.
+
 ## 1.0.0 (2026-12-01)
 
 - Spigot, Paper, Purpur and Folia from 1.21 to 26.x; BungeeCord and Waterfall; Velocity 3.x and 4.x (older networks:

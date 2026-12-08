@@ -26,6 +26,12 @@ public final class ApiException extends MinetricException {
         return status() == 0 || status() == 429 || status() >= 500;
     }
 
+    /** Minetric has no such server for this key, or the key is limited to another one. */
+    public boolean unknownGame() {
+        String code = code();
+        return "unknown_game".equals(code) || "game_not_allowed".equals(code);
+    }
+
     /** A key or game that doesn't work: the owner must fix the config, sending again changes nothing. */
     public boolean configuration() {
         String code = code();

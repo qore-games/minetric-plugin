@@ -95,6 +95,65 @@ class EventQueueTest {
         assertNull(queue.paused());
     }
 
+    /** config.yml as it reads now: the servers it names, the one it falls back to */
+    private EventQueue queue(java.util.Set<String> named, String fallback) {
+        EventQueue.Games games = new EventQueue.Games() {
+            @Override
+            public boolean named(String game) {
+                return named.contains(game);
+            }
+
+            @Override
+            public String fallback() {
+                return fallback;
+            }
+        };
+        return new EventQueue(() -> api, games, new Spool(folder.resolve("spool"), clock), log, clock, waits::add);
+    }
+
+    @Test
+    void eventsSpooledForASlugFixedSinceGoToTheServerConfigNamesNow() throws Exception {
+        // Kept while config.yml said "lanternfal", a server Minetric doesn't have
+        Spool spool = new Spool(folder.resolve("spool"), clock);
+        spool.save("lanternfal", java.util.Arrays.asList(milestone(1), milestone(2)));
+        api.unknownGames.add("lanternfal");
+        EventQueue queue = queue(Collections.singleton("lanternfall"), "lanternfall");
+        queue.add("lanternfall", milestone(3));
+        EventQueue.Report report = queue.flush();
+        assertEquals(3, report.accepted);
+        assertEquals(java.util.Arrays.asList("lanternfall", "lanternfall"), api.games);
+        assertEquals(0, queue.spool().size());
+        assertNull(queue.paused(), "nothing to fix: never paused");
+        assertTrue(log.has("WARN", "\"lanternfal\""));
+    }
+
+    @Test
+    void aServerMinetricDoesntKnowNeverHoldsTheRestBack() throws Exception {
+        // Several servers named: nothing to send its events to, so they wait, and everything else goes
+        EventQueue queue = queue(new java.util.HashSet<>(java.util.Arrays.asList("lanternfall", "skyreach")), null);
+        queue.spool().save("old-name", Collections.singletonList(milestone(1)));
+        api.unknownGames.add("old-name");
+        api.unknownGames.add("skyblock");
+        queue.add("lanternfall", milestone(2));
+        queue.add("skyblock", milestone(3));
+        queue.add("skyreach", milestone(4));
+        EventQueue.Report report = queue.flush();
+        assertEquals(2, report.accepted);
+        assertEquals(java.util.Arrays.asList("lanternfall", "skyreach"), api.games);
+        assertNull(queue.paused());
+        assertEquals(2, queue.spool().size(), "the unknown servers' events wait in the spool");
+        assertTrue(log.has("ERROR", "\"old-name\""));
+        assertTrue(log.has("ERROR", "\"skyblock\""));
+        // The next flush sends what came since, past them
+        queue.add("lanternfall", milestone(5));
+        assertEquals(1, queue.flush().accepted);
+        // A server config.yml names that Minetric refuses is still the config's to fix: sending pauses
+        api.unknownGames.add("lanternfall");
+        queue.add("lanternfall", milestone(6));
+        queue.flush();
+        assertNotNull(queue.paused());
+    }
+
     @Test
     void aBatchTooLargeIsSplitAndRefusedEventsAreLogged() {
         EventQueue queue = queue(api);

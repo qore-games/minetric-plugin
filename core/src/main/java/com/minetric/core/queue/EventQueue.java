@@ -24,6 +24,9 @@ import java.util.function.Supplier;
  * batch goes to the spool.</li>
  * <li>A key or server that doesn't work (401, 403, unknown server) is the owner's to fix: the batch is spooled and
  * sending pauses five minutes (or until {@code /minetric reload}), one error logged.</li>
+ * <li>A server config.yml doesn't name that Minetric doesn't know (one spooled before its slug was fixed in
+ * config.yml, one another plugin gave) never holds the rest back: its events go to config.yml's server when it names
+ * only one, else they wait in the spool (until {@code keep-days}) while everything else is sent.</li>
  * <li>A body Minetric can't take is dropped and logged; a batch too large is split.</li>
  * <li>Events refused one by one are logged and dropped (sending them again would refuse them again).</li>
  * </ul>
@@ -34,6 +37,28 @@ public final class EventQueue {
     /** Waits between attempts; replaced in tests. */
     public interface Sleeper {
         void sleep(long millis) throws InterruptedException;
+    }
+
+    /** The servers config.yml names now ({@code game}, {@code servers}), read at each flush. */
+    public interface Games {
+        /** Whether config.yml names this server: a refusal of it is the config's to fix, and pauses sending */
+        boolean named(String game);
+
+        /** Where a spooled batch goes when Minetric doesn't know the server it was kept for: config.yml's own server when it names only one, else null */
+        String fallback();
+
+        /** Every server named, none to fall back to: how the queue ran before it knew the config */
+        Games ALL = new Games() {
+            @Override
+            public boolean named(String game) {
+                return true;
+            }
+
+            @Override
+            public String fallback() {
+                return null;
+            }
+        };
     }
 
     /** What a flush did. */
@@ -54,6 +79,7 @@ public final class EventQueue {
     private static final int MAX_QUEUED = 20_000;
 
     private final Supplier<ApiClient> client;
+    private final Games games;
     private final Spool spool;
     private final PlatformLog log;
     private final Clock clock;
@@ -64,9 +90,16 @@ public final class EventQueue {
     private String pauseReason;
     private volatile String lastFailure;
     private volatile long lastSuccessAt;
+    /** Servers already logged as unknown this run, so each is said once */
+    private final java.util.Set<String> unknown = new java.util.HashSet<>();
 
     public EventQueue(Supplier<ApiClient> client, Spool spool, PlatformLog log, Clock clock, Sleeper sleeper) {
+        this(client, Games.ALL, spool, log, clock, sleeper);
+    }
+
+    public EventQueue(Supplier<ApiClient> client, Games games, Spool spool, PlatformLog log, Clock clock, Sleeper sleeper) {
         this.client = client;
+        this.games = games;
         this.spool = spool;
         this.log = log;
         this.clock = clock;
@@ -113,6 +146,7 @@ public final class EventQueue {
     public void resume() {
         pausedUntil = 0;
         pauseReason = null;
+        unknown.clear();
     }
 
     /** Sends the spool's batches then what is queued. Called from one thread at a time. */
@@ -126,10 +160,11 @@ public final class EventQueue {
             if (sent++ >= SPOOL_PER_FLUSH || paused() != null) break;
             Spool.Stored stored = spool.read(file);
             if (stored == null) continue;
-            Outcome outcome = deliver(api, stored.game, stored.events, report, MAX_ATTEMPTS);
-            // Sent, or never to be sent: the file goes; still failing: it stays, and so does the rest of the spool
+            Outcome outcome = deliverSpooled(api, stored, report, MAX_ATTEMPTS);
+            // Sent, or never to be sent: the file goes; still failing: it stays, and so does the rest of the spool; a
+            // server Minetric doesn't know: it stays, the rest goes on
             if (outcome == Outcome.FAILED) break;
-            spool.delete(file);
+            if (outcome != Outcome.UNKNOWN_GAME) spool.delete(file);
         }
 
         Map<String, List<Event>> batch;
@@ -140,7 +175,9 @@ public final class EventQueue {
             List<Event> events = entry.getValue();
             for (int start = 0; start < events.size(); start += api.maxBatch()) {
                 List<Event> part = new ArrayList<>(events.subList(start, Math.min(events.size(), start + api.maxBatch())));
-                if (paused() != null || deliver(api, entry.getKey(), part, report, MAX_ATTEMPTS) == Outcome.FAILED) {
+                Outcome outcome = paused() != null ? Outcome.FAILED : deliver(api, entry.getKey(), part, report, MAX_ATTEMPTS);
+                if (outcome == Outcome.UNKNOWN_GAME) waits(entry.getKey());
+                if (outcome == Outcome.FAILED || outcome == Outcome.UNKNOWN_GAME) {
                     report.spooled += part.size();
                     spool(entry.getKey(), part);
                 }
@@ -176,13 +213,40 @@ public final class EventQueue {
             if (clock.millis() >= deadline) break;
             Spool.Stored stored = spool.read(file);
             if (stored == null) continue;
-            if (deliver(api, stored.game, stored.events, report, 1) == Outcome.FAILED) break;
-            spool.delete(file);
+            Outcome outcome = deliverSpooled(api, stored, report, 1);
+            if (outcome == Outcome.FAILED) break;
+            if (outcome != Outcome.UNKNOWN_GAME) spool.delete(file);
         }
         return report;
     }
 
-    private enum Outcome { SENT, FAILED, DROPPED }
+    /** UNKNOWN_GAME: refused for a server config.yml doesn't name; it waits, nothing pauses */
+    private enum Outcome { SENT, FAILED, DROPPED, UNKNOWN_GAME }
+
+    /**
+     * A spooled batch, for the server it was kept for; one Minetric doesn't know (kept before the server's slug was
+     * fixed in config.yml) goes to config.yml's server when it names only one.
+     */
+    private Outcome deliverSpooled(ApiClient api, Spool.Stored stored, Report report, int maxAttempts) {
+        Outcome outcome = deliver(api, stored.game, stored.events, report, maxAttempts);
+        if (outcome != Outcome.UNKNOWN_GAME) return outcome;
+        String fallback = games.fallback();
+        if (fallback == null || fallback.equals(stored.game)) return waits(stored.game);
+        if (unknown.add(stored.game + "->" + fallback)) {
+            log.warn("Minetric has no server \"" + stored.game + "\": its events waiting in the spool go to \"" + fallback
+                + "\", the server config.yml names.");
+        }
+        return deliver(api, fallback, stored.events, report, maxAttempts);
+    }
+
+    /** Events for a server config.yml doesn't name and Minetric doesn't know: they stay in the spool, said once a run */
+    private Outcome waits(String game) {
+        if (unknown.add(game)) {
+            log.error("Minetric refused events for \"" + game + "\", a server config.yml doesn't name (" + lastFailure + "). They wait in the "
+                + "spool (delivery.keep-days) while the rest is sent; name it in config.yml, then /minetric reload.");
+        }
+        return Outcome.UNKNOWN_GAME;
+    }
 
     private Outcome deliver(ApiClient api, String game, List<Event> events, Report report, int maxAttempts) {
         if (events.isEmpty()) return Outcome.SENT;
@@ -206,9 +270,12 @@ public final class EventQueue {
                 if (error.status() == 413 && events.size() > 1) {
                     int half = events.size() / 2;
                     Outcome first = deliver(api, game, new ArrayList<>(events.subList(0, half)), report, maxAttempts);
+                    if (first == Outcome.FAILED || first == Outcome.UNKNOWN_GAME) return first;
                     Outcome second = deliver(api, game, new ArrayList<>(events.subList(half, events.size())), report, maxAttempts);
-                    return first == Outcome.FAILED || second == Outcome.FAILED ? Outcome.FAILED : Outcome.SENT;
+                    return second == Outcome.FAILED || second == Outcome.UNKNOWN_GAME ? second : Outcome.SENT;
                 }
+                // A server config.yml doesn't name: the caller says what becomes of its events, the rest goes on
+                if (error.unknownGame() && !games.named(game)) return Outcome.UNKNOWN_GAME;
                 if (error.configuration()) {
                     pausedUntil = clock.millis() + PAUSE_MILLIS;
                     pauseReason = error.code();

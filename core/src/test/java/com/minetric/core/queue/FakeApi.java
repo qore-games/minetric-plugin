@@ -19,6 +19,8 @@ final class FakeApi implements ApiClient {
     final List<List<Event>> batches = new ArrayList<>();
     final List<String> games = new ArrayList<>();
     final Deque<ApiException> failures = new ArrayDeque<>();
+    /** Servers Minetric has no game for: their batches are refused ({@code unknown_game}) */
+    final java.util.Set<String> unknownGames = new java.util.HashSet<>();
     List<Rejected> rejectNext = Collections.emptyList();
     int maxBatch = 500;
 
@@ -34,6 +36,7 @@ final class FakeApi implements ApiClient {
 
     @Override
     public BatchResult sendEvents(String game, List<Event> events) throws ApiException {
+        if (unknownGames.contains(game)) throw new ApiException("unknown_game", 404, "This business has no game \"" + game + "\".", 0);
         ApiException failure = failures.poll();
         if (failure != null) throw failure;
         batches.add(new ArrayList<>(events));
