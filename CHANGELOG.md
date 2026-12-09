@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 (2026-12-09)
+
+- Minecraft 26.4 joins: the address a player typed is read from the handshake's new properties (`host?key=value`):
+  a client that followed an SRV record puts the SRV target first and the address typed in `_o`, which is now the
+  one a creator's address is matched on (placeholders, gifts), on plain Spigot too (whose login event appends the
+  port after them). Joins are sent with the host as the handshake has it, properties included: Minetric reads them
+  the same way.
+
 ## 1.0.1 (2026-12-08)
 
 - Events kept on disk while `game` named a server Minetric doesn't have (a slug fixed since) go to the server

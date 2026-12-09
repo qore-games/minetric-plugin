@@ -163,6 +163,18 @@ class PlayerCacheTest {
         assertEquals("a.example", PartnerFeed.host("a.example\0FML3\0"));
         assertEquals("a.example", PartnerFeed.host("a.example///10.0.0.1:1234///1700000000"));
         assertEquals("::1", PartnerFeed.host("[::1]:25565"));
+        // 26.4: the address typed before an SRV redirect is _o's, else the host before the properties
+        assertEquals("juno.play.example", PartnerFeed.host("node-3.play.example?_o=JUNO.play.example%3A25565&client=qore"));
+        assertEquals("juno.play.example", PartnerFeed.host("juno.play.example?client=qore&ref=juno\0FML3\0"));
+        // Read as Minetric reads them (its tests/hosts.test.ts): an _o that isn't an address leaves the host before them
+        assertEquals("play.example", PartnerFeed.host("play.example?_o=not%20a%20host"));
+        assertEquals("play.example", PartnerFeed.host("play.example?_o=saphir.example:abc"));
+        assertEquals("play.example", PartnerFeed.host("play.example?_o=%C3"));
+        // Spigot's login event appends the port after the properties; a key given twice keeps its last value
+        assertEquals("saphir.play.example.com", PartnerFeed.host("node7.host.example?client=qore&src=discover&_o=saphir.play.example.com%3A25565:25601"));
+        assertEquals("b.example", PartnerFeed.host("node-3.example?_o=a.example%3A25565&_o=b.example%3A25565"));
+        assertNull(PartnerFeed.host("play.example:abc"));
+        assertEquals("juno", feed.partnerForHost("node-3.play.example?_o=juno.play.example:25565"));
         assertNull(PartnerFeed.host(" "));
         assertEquals("juno", feed.partnerForHost("JUNO.play.example"));
         assertNull(feed.partnerForHost("play.example"));
